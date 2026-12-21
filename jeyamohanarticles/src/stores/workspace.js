@@ -27,12 +27,20 @@ const BACKGROUND_MUSIC_VOLUME_STORAGE_KEY = 'jeyamohan-articles-background-music
 const NAV_LAYOUT_SIZE_STORAGE_KEY = 'jeyamohan-navigation-layout-size-v1'
 const NAV_ICON_SHAPE_STORAGE_KEY = 'jeyamohan-navigation-icon-shape-v1'
 const NAV_LABEL_MODE_STORAGE_KEY = 'jeyamohan-navigation-label-mode-v1'
+const FLIGHT_MODE_STORAGE_KEY = 'jeyamohan-flight-mode-v1'
+const ROCKER_MODE_STORAGE_KEY = 'jeyamohan-rocker-mode-v1'
+const FOCUS_PRESET_STORAGE_KEY = 'jeyamohan-focus-preset-v1'
 const SESSION_KEY = 'jeyamohan-articles-local-session-v1'
 const WORKSPACE_SAVE_DEBOUNCE_MS = 250
 const CUSTOM_ACCENT_COLOR_PATTERN = /^#[\da-f]{6}$/i
 export const NAV_LAYOUT_SIZES = ['normal', 'medium', 'large', 'xl']
 export const NAV_ICON_SHAPES = ['circle', 'rounded', 'squircle', 'flower']
 export const NAV_LABEL_MODES = ['show', 'icons-only']
+export const FOCUS_MODE_PRESETS = [
+  { value: 'sharp', label: 'Sharp Focus' },
+  { value: 'razer', label: 'Razer Focus' },
+  { value: 'vision', label: 'Vision Focus' },
+]
 export const PROFILE_COLOR_OPTIONS = [
   { value: 'blue', label: 'Blue', light: '#1559c4', dark: '#8bb7ff' },
   { value: 'slate', label: 'Slate', light: '#53657d', dark: '#b2c5dd' },
@@ -99,6 +107,14 @@ function readPreference(key, allowed, fallback) {
   }
 }
 
+function readBooleanPreference(key) {
+  try {
+    return localStorage.getItem(key) === 'enabled'
+  } catch {
+    return false
+  }
+}
+
 function readBackgroundMusicVolume() {
   try {
     const storedVolume = localStorage.getItem(BACKGROUND_MUSIC_VOLUME_STORAGE_KEY)
@@ -135,6 +151,13 @@ const language = ref(readPreference(LANGUAGE_STORAGE_KEY, APP_LANGUAGES.map(({ c
 const navLayoutSize = ref(readPreference(NAV_LAYOUT_SIZE_STORAGE_KEY, NAV_LAYOUT_SIZES, 'normal'))
 const navIconShape = ref(readPreference(NAV_ICON_SHAPE_STORAGE_KEY, NAV_ICON_SHAPES, 'squircle'))
 const navLabelMode = ref(readPreference(NAV_LABEL_MODE_STORAGE_KEY, NAV_LABEL_MODES, 'show'))
+const flightMode = ref(readBooleanPreference(FLIGHT_MODE_STORAGE_KEY))
+const rockerMode = ref(readBooleanPreference(ROCKER_MODE_STORAGE_KEY))
+const focusPreset = ref(readPreference(
+  FOCUS_PRESET_STORAGE_KEY,
+  FOCUS_MODE_PRESETS.map(({ value }) => value),
+  'sharp',
+))
 const backgroundMusicVolume = ref(readBackgroundMusicVolume())
 const sessionStatus = ref(loadSessionStatus())
 const recoveryState = getWorkspaceRecoveryState()
@@ -222,6 +245,30 @@ watch(navLabelMode, (value) => {
     localStorage.setItem(NAV_LABEL_MODE_STORAGE_KEY, value)
   } catch {
     notifyAppError('The navigation label preference could not be saved in this browser.')
+  }
+}, { immediate: true })
+
+watch(flightMode, (enabled) => {
+  try {
+    localStorage.setItem(FLIGHT_MODE_STORAGE_KEY, enabled ? 'enabled' : 'disabled')
+  } catch {
+    notifyAppError('Flight mode preference could not be saved in this browser.')
+  }
+}, { immediate: true })
+
+watch(rockerMode, (enabled) => {
+  try {
+    localStorage.setItem(ROCKER_MODE_STORAGE_KEY, enabled ? 'enabled' : 'disabled')
+  } catch {
+    notifyAppError('Rocker mode preference could not be saved in this browser.')
+  }
+}, { immediate: true })
+
+watch(focusPreset, (value) => {
+  try {
+    localStorage.setItem(FOCUS_PRESET_STORAGE_KEY, value)
+  } catch {
+    notifyAppError('Focus mode preference could not be saved in this browser.')
   }
 }, { immediate: true })
 
@@ -465,6 +512,10 @@ export function useWorkspace() {
     navLayoutSize,
     navIconShape,
     navLabelMode,
+    flightMode,
+    rockerMode,
+    focusPreset,
+    focusModePresets: FOCUS_MODE_PRESETS,
     backgroundMusicVolume,
     profileColorOptions: PROFILE_COLOR_OPTIONS,
     language,

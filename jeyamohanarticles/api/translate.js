@@ -3,7 +3,7 @@ import process from 'node:process'
 
 const GOOGLE_TRANSLATE_URL = 'https://translation.googleapis.com/language/translate/v2'
 const MAX_TEXT_BYTES = 100_000
-const ALLOWED_LANGUAGES = new Set(['en', 'si', 'ta', 'de', 'ru', 'ja', 'ms', 'hi', 'te', 'ml', 'uk'])
+const ALLOWED_LANGUAGES = new Set(['en', 'si', 'ta', 'de', 'ru', 'ja', 'ms', 'hi', 'te', 'ml', 'uk', 'ar'])
 
 function respond(response, status, body) {
   response.statusCode = status
@@ -139,7 +139,7 @@ export default async function translateHandler(request, response) {
     let targetLanguage = requestedTarget
     let result = await requestGoogleTranslation(text, targetLanguage, apiKey)
     if (result.detectedLanguage && result.detectedLanguage === targetLanguage) {
-      targetLanguage = targetLanguage === 'ta' ? 'en' : 'ta'
+      targetLanguage = targetLanguage === 'en' ? 'ta' : 'en'
       result = await requestGoogleTranslation(text, targetLanguage, apiKey)
     }
 

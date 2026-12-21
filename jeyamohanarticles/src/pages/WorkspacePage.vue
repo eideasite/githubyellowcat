@@ -44,6 +44,7 @@ import {
   NAV_ICON_SHAPES,
   NAV_LABEL_MODES,
   NAV_LAYOUT_SIZES,
+  FOCUS_MODE_PRESETS,
   useWorkspace,
 } from '../stores/workspace.js'
 import { articleCanPublish } from '../utils/validation.js'
@@ -109,6 +110,9 @@ const {
   navLayoutSize,
   navIconShape,
   navLabelMode,
+  flightMode,
+  rockerMode,
+  focusPreset,
   backgroundMusicVolume,
   profileColorOptions,
   updateArticle,
@@ -156,6 +160,9 @@ const postSaving = ref(false)
 const POST_LOADING_DURATION_MS = 3000
 const postDialogOpen = ref(false)
 const postTextArea = ref(null)
+const turboTyping = ref(false)
+const recentTyping = []
+let turboTypingTimer
 const emojiPickerOpen = ref(false)
 const imageInput = ref(null)
 const recognition = ref(null)
@@ -485,6 +492,10 @@ watch([oneHandMode, oneHandSide], ([enabled, side]) => {
   }
 }, { flush: 'sync' })
 
+watch(focusPreset, (preset) => {
+  document.documentElement.dataset.focusPreset = preset
+}, { immediate: true, flush: 'sync' })
+
 function setReviewCheck(key, checked) {
   if (!currentArticle.value) return
   const articleId = currentArticle.value.id
@@ -619,7 +630,26 @@ function showMessage(text, tone = 'success') {
   const icon = tone === 'error' ? '❌' : tone === 'warning' ? '⚠️' : '✅'
   message.value = `${icon} ${text}`
   window.clearTimeout(messageTimer.value)
+  window.clearTimeout(turboTypingTimer)
   messageTimer.value = window.setTimeout(() => { message.value = '' }, 3500)
+}
+
+function trackTypingSpeed(event) {
+  if (!event.isTrusted || typeof event.data !== 'string' || !event.data.length) return
+  const now = performance.now()
+  recentTyping.push({ at: now, characters: Array.from(event.data).length })
+  while (recentTyping.length && now - recentTyping[0].at > 6000) recentTyping.shift()
+  const charactersPerMinute = recentTyping.reduce((total, sample) => total + sample.characters, 0) * 10
+  if (charactersPerMinute < 380) return
+
+  if (!turboTyping.value) showMessage(t('Jetblack speed on · Turbo!'))
+  turboTyping.value = true
+  document.documentElement.classList.add('jetblack-speed-on')
+  window.clearTimeout(turboTypingTimer)
+  turboTypingTimer = window.setTimeout(() => {
+    turboTyping.value = false
+    document.documentElement.classList.remove('jetblack-speed-on')
+  }, 2600)
 }
 
 function updateFocusModePageClass() {
@@ -729,6 +759,10 @@ async function handleExternalAiImage(event) {
 
 async function openPromptInAllAiTools() {
   if (externalAiPromptSearching.value) return
+  if (flightMode.value) {
+    showMessage(t('Flight mode is on. External AI hand-off is paused.'), 'warning')
+    return
+  }
   const prompt = externalAiPrompt.value
   if (!prompt.trim()) {
     showMessage(t('Enter a prompt to continue.'), 'warning')
@@ -752,6 +786,10 @@ function openPromptWithProvider(provider) {
 }
 
 async function openPromptWithProviders(prompt, providers = AI_PROVIDERS) {
+  if (flightMode.value) {
+    showMessage(t('Flight mode is on. External AI hand-off is paused.'), 'warning')
+    return
+  }
   externalAiPromptSearching.value = true
   try {
     const handoffImage = externalAiImageHelperEnabled.value ? externalAiImage.value : null
@@ -811,6 +849,10 @@ async function copyPost(post) {
 
 async function translatePost(post) {
   if (!post.text || translatingPostIds.value.includes(post.id)) return
+  if (flightMode.value) {
+    showMessage(t('Flight mode is on. Translation needs a network connection.'), 'warning')
+    return
+  }
   translatingPostIds.value = [...translatingPostIds.value, post.id]
   postTranslations.value = {
     ...postTranslations.value,
@@ -1025,6 +1067,7 @@ function setActivePostText(value) {
 }
 
 function updateActivePostText(event) {
+  trackTypingSpeed(event)
   setActivePostText(event.target.value)
 }
 
@@ -1163,6 +1206,7 @@ async function submitPost() {
     if (!await createPost({
       text: submittedText,
       image: submittedImage,
+        authorName: profileName.value,
       syncStatus: savedOffline ? 'pending' : 'local-only',
     })) {
       showMessage('Could not save this post in this browser.', 'error')
@@ -1354,6 +1398,7 @@ function updateMentionPicker() {
 }
 
 function onArticleBodyInput(event) {
+  trackTypingSpeed(event)
   commitBody(event)
   updateMentionPicker()
 }
@@ -1753,6 +1798,7 @@ onBeforeUnmount(() => {
   window.visualViewport?.removeEventListener('resize', updateVisualKeyboardInset)
   window.visualViewport?.removeEventListener('scroll', updateVisualKeyboardInset)
   document.documentElement.classList.remove('writing-focus-mode')
+  document.documentElement.classList.remove('jetblack-speed-on')
 })
 </script>
 
@@ -1909,7 +1955,7 @@ onBeforeUnmount(() => {
               :profile="workspace.profile"
               size="small"
             />
-            <div><strong>{{ profileName }}</strong><small>{{ formatDate(post.createdAt, { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' }, dateLocale) }} · {{ t(post.syncStatus === 'pending' ? 'Sync pending' : 'Local post') }} <span class="home-post-number-chip">{{ postNumber }}</span></small></div>
+            <div><strong>{{ post.authorName || profileName }}</strong><small>{{ t('Author') }} · {{ formatDate(post.createdAt, { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' }, dateLocale) }} · {{ t(post.syncStatus === 'pending' ? 'Sync pending' : 'Local post') }} <span class="home-post-number-chip">{{ postNumber }}</span></small></div>
           </div>
           <div class="post-card-actions">
             <v-btn
@@ -1924,7 +1970,7 @@ onBeforeUnmount(() => {
             <v-btn
               class="icon-button post-translate-button"
               type="button"
-              :disabled="!post.text || translatingPostIds.includes(post.id)"
+              :disabled="!post.text || translatingPostIds.includes(post.id) || flightMode"
               :aria-label="t('Translate post')"
               :title="t('Translate post')"
               @click="translatePost(post)"
@@ -1969,6 +2015,8 @@ onBeforeUnmount(() => {
           v-else-if="postTranslations[post.id]?.translation"
           class="post-translation"
           :class="{ 'post-translation-sentence-list': postTranslations[post.id]?.sentences }"
+          :dir="postTranslations[post.id]?.targetLanguage === 'ar' ? 'rtl' : 'auto'"
+          :lang="postTranslations[post.id]?.targetLanguage"
           role="status"
           aria-live="polite"
         >
@@ -1976,20 +2024,28 @@ onBeforeUnmount(() => {
             v-if="postTranslations[post.id]?.sentences"
             class="post-translation-pairs"
           >
-            <div
+            <template
               v-for="(sentence, index) in postTranslations[post.id].sentences"
               :key="`${post.id}-translation-${index}`"
-              class="post-translation-pair"
             >
-              <p class="post-translation-original">
-                <span class="post-translation-label">Original</span>
-                {{ sentence.original }}
-              </p>
-              <p class="post-translation-meaning">
-                <span class="post-translation-label">Meaning</span>
-                {{ sentence.meaning }}
-              </p>
-            </div>
+              <div class="post-translation-pair">
+                <p class="post-translation-original">
+                  <span class="post-translation-label">Original</span>
+                  {{ sentence.original }}
+                </p>
+                <p
+                  class="post-translation-meaning"
+                  :dir="postTranslations[post.id]?.targetLanguage === 'ar' ? 'rtl' : 'auto'"
+                >
+                  <span class="post-translation-label">Meaning</span>
+                  {{ sentence.meaning }}
+                </p>
+              </div>
+              <hr
+                v-if="index < postTranslations[post.id].sentences.length - 1"
+                class="post-translation-divider"
+              >
+            </template>
           </div>
           <span v-else>{{ postTranslations[post.id].translation }}</span>
         </div>
@@ -2651,6 +2707,14 @@ onBeforeUnmount(() => {
         :key="option.code"
         :value="option.code"
       >{{ option.label }}</option></select></label>
+      <label class="setting-checkbox">
+        <input v-model="flightMode" type="checkbox">
+        <span><strong>{{ t('Flight mode') }}</strong><small>{{ t('Pause translation, external search, AI hand-off, and speed tests in this app. This does not change device network settings.') }}</small></span>
+      </label>
+      <label class="setting-checkbox">
+        <input v-model="rockerMode" type="checkbox">
+        <span><strong>{{ t('Rocker mode') }}</strong><small>{{ t('Use mouse back and forward side buttons for in-app navigation when supported.') }}</small></span>
+      </label>
       <div class="setting-row appearance-setting-row">
         <div><strong>Appearance</strong><small>Choose a classic light or dark color theme.</small></div>
         <v-select
@@ -2822,6 +2886,19 @@ onBeforeUnmount(() => {
           <strong>{{ t('Colour and motion') }}</strong>
           <small>{{ t('Adjust colour, blur, and movement in this app.') }}</small>
         </div>
+        <label class="setting-row">
+          <span>
+            <strong>{{ t('Single-task focus style') }}</strong>
+            <small>{{ t('Choose a visual focus style for the current article.') }}</small>
+          </span>
+          <select v-model="focusPreset" :aria-label="t('Single-task focus style')">
+            <option
+              v-for="preset in FOCUS_MODE_PRESETS"
+              :key="preset.value"
+              :value="preset.value"
+            >{{ t(preset.label) }}</option>
+          </select>
+        </label>
         <label class="setting-checkbox"><input
           v-model="accessibility.highContrast"
           type="checkbox"
@@ -2999,6 +3076,16 @@ onBeforeUnmount(() => {
             aria-hidden="true"
           />
         </v-btn>
+        <label class="focus-style-control">
+          <span class="sr-only">{{ t('Focus style') }}</span>
+          <select v-model="focusPreset" :aria-label="t('Focus style')">
+            <option
+              v-for="preset in FOCUS_MODE_PRESETS"
+              :key="preset.value"
+              :value="preset.value"
+            >{{ t(preset.label) }}</option>
+          </select>
+        </label>
       </div>
     </div>
     <template v-if="currentArticle">

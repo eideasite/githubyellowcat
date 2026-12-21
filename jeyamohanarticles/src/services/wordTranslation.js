@@ -12,6 +12,7 @@ function detectedSourceLanguage(text) {
   if (/[\u0C00-\u0C7F]/u.test(text)) return 'te'
   if (/[\u0900-\u097F]/u.test(text)) return 'hi'
   if (/[\u0D80-\u0DFF]/u.test(text)) return 'si'
+  if (/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/u.test(text)) return 'ar'
   if (/[\u0400-\u04FF]/u.test(text)) return /[іїєґ]/iu.test(text) ? 'uk' : 'ru'
   if (/[\u3040-\u30FF\u4E00-\u9FFF]/u.test(text)) return 'ja'
   return null
@@ -127,7 +128,7 @@ export async function translatePostText(text, requestedTargetLanguage, { onStatu
     ? getTranslationLanguage(requestedTargetLanguage)
     : sourceLanguage === 'ta' ? 'en' : 'ta'
   if (sourceLanguage && sourceLanguage === targetLanguage) {
-    targetLanguage = targetLanguage === 'ta' ? 'en' : 'ta'
+    targetLanguage = targetLanguage === 'en' ? 'ta' : 'en'
   }
 
   reportProviderStatus(onStatus, { stage: 1, total: 2, provider: 'Google Translate', message: 'Gear 1/2 · Google Translate' })
@@ -160,7 +161,7 @@ export async function translatePostText(text, requestedTargetLanguage, { onStatu
   } catch (error) {
     myMemoryError = error
     if (error?.code === 'MYMEMORY_SAME_LANGUAGE') {
-      const alternateTarget = targetLanguage === 'ta' ? 'en' : 'ta'
+      const alternateTarget = targetLanguage === 'en' ? 'ta' : 'en'
       try {
         return await translateWithMyMemory(text, alternateTarget, sourceLanguage || 'autodetect')
       } catch (retryError) {

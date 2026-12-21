@@ -39,6 +39,14 @@ const props = defineProps({
     type: String,
     required: true,
   },
+  flightMode: {
+    type: Boolean,
+    default: false,
+  },
+  flightModeLabel: {
+    type: String,
+    default: 'Flight mode is on. External search is paused.',
+  },
 })
 
 const query = aiSearchQuery
@@ -49,7 +57,7 @@ const searchInput = ref(null)
 const dictation = ref(null)
 
 function startVoiceSearch() {
-  if (searching.value) return
+  if (searching.value || props.flightMode) return
   const SpeechRecognitionApi = window.SpeechRecognition || window.webkitSpeechRecognition
   if (!SpeechRecognitionApi) {
     searchError.value = 'Voice search is not supported in this browser.'
@@ -82,6 +90,7 @@ function startVoiceSearch() {
 }
 
 function openGoogleLens() {
+  if (props.flightMode) return
   const lensUrl = 'https://lens.google.com/'
   window.open(lensUrl, '_blank', 'noopener,noreferrer')
 }
@@ -115,6 +124,11 @@ function editSearchQuery() {
 
 function openGoogleSearch() {
   if (searching.value) return
+  if (props.flightMode) {
+    searchStatus.value = props.flightModeLabel
+    searchError.value = ''
+    return
+  }
   const searchQuery = query.value
   if (!searchQuery.trim()) return
 
@@ -181,7 +195,7 @@ function submitSearch() {
       type="button"
       :aria-label="dictation ? 'Stop voice search' : 'Start voice search'"
       :title="dictation ? 'Stop voice search' : 'Start voice search'"
-      :disabled="searching"
+      :disabled="searching || props.flightMode"
       @click="startVoiceSearch"
     >
       <Mic
@@ -194,7 +208,7 @@ function submitSearch() {
       type="button"
       aria-label="Search with Google Lens"
       title="Search with Google Lens"
-      :disabled="searching"
+      :disabled="searching || props.flightMode"
       @click="openGoogleLens"
     >
       <ScanLine
@@ -219,7 +233,7 @@ function submitSearch() {
     <button
       class="search-submit ai-hover-button"
       type="submit"
-      :disabled="searching || !query.trim()"
+      :disabled="searching || props.flightMode || !query.trim()"
     >
       <template v-if="searching">
         {{ props.loadingLabel }}
@@ -242,7 +256,7 @@ function submitSearch() {
       :class="{ 'has-error': searchError }"
       :role="searchError ? 'alert' : 'status'"
     >
-      {{ searchError || searchStatus }}
+      {{ props.flightMode ? props.flightModeLabel : searchError || searchStatus }}
     </span>
   </form>
 </template>

@@ -18,6 +18,9 @@ function normalizePosts(value) {
     return {
       id,
       text: typeof post.text === 'string' ? post.text : '',
+      authorName: typeof post.authorName === 'string' && post.authorName.trim()
+        ? post.authorName.trim()
+        : '',
       image: post.image && typeof post.image.src === 'string'
         ? { src: post.image.src, name: typeof post.image.name === 'string' ? post.image.name : '' }
         : null,
@@ -155,10 +158,11 @@ export async function savePosts(posts) {
   }
 }
 
-export function createLocalPost({ text = '', image = null, syncStatus = 'local-only' } = {}) {
+export function createLocalPost({ text = '', image = null, authorName = '', syncStatus = 'local-only' } = {}) {
   return {
     id: createId('post'),
     text: typeof text === 'string' ? text.trim() : '',
+    authorName: typeof authorName === 'string' ? authorName.trim() : '',
     image: image && typeof image.src === 'string'
       ? { src: image.src, name: typeof image.name === 'string' ? image.name : '' }
       : null,

@@ -15,6 +15,7 @@ import {
   Menu,
   MessageSquare,
   Moon,
+  Plane,
   PenLine,
   Search,
   Settings,
@@ -50,15 +51,19 @@ const {
   navLayoutSize,
   navIconShape,
   navLabelMode,
+  flightMode,
+  rockerMode,
+  focusPreset,
   recoveryState,
   sessionStatus,
   setSessionStatus,
   workspaceReady,
 } = useWorkspace()
-const WRITING_SPACE_PIN = '1234'
+const WRITING_SPACE_PIN = '2838540'
 const IDLE_LOCK_DURATION_MS = 90_000
 const autoLocked = ref(false)
 const unlockPin = ref('')
+const pinInput = ref(null)
 const unlockError = ref('')
 const isUnlocking = ref(false)
 const securityCodeLabels = [
@@ -99,6 +104,7 @@ const startupSymbols = [
   '✏️', '🔍', '🔒', '🔓', '✂️', '📚', '📁', '📈', '📉', '🎁', '🧽', '🧪', '💉', '💊', '🩻', '🔭',
   '🔬', '🛡️', '🧲', '🔧', '💳', '💡', '🛟', '🪝', '✈️', '🎼', '🎤', '🛰️', '🦋', '✍️', '📖', '✨',
 ]
+const startupStars = Array.from({ length: 18 }, (_, index) => index)
 const startupStage = ref(0)
 let clockTimer
 let noticeTimer
@@ -164,6 +170,15 @@ function startupSymbolStyle(index) {
     '--symbol-top': `${(index * 47) % 92}%`,
     '--symbol-duration': `${2.35 + (index % 7) * 0.19}s`,
     '--symbol-delay': `${(index % 13) * 0.035}s`,
+  }
+}
+
+function startupStarStyle(index) {
+  return {
+    '--star-left': `${(index * 37) % 98}%`,
+    '--star-top': `${(index * 53) % 96}%`,
+    '--star-delay': `${(index % 9) * -0.31}s`,
+    '--star-size': `${3 + (index % 4)}px`,
   }
 }
 
@@ -282,6 +297,11 @@ function unlockWritingSpace() {
   }, 520)
 }
 
+function updateUnlockPin(event) {
+  unlockPin.value = event.target.value.replace(/\D/g, '').slice(0, 7)
+  unlockError.value = ''
+}
+
 async function copyContactUrl() {
   contactUrlCopied.value = false
   contactUrlCopyFailed.value = false
@@ -318,6 +338,7 @@ const browserStorageStatusDescription = computed(() => browserStorageStatus.valu
   ? 'Persistent storage is enabled. Clearing site data, uninstalling the browser, or losing this device can still remove these files.'
   : 'Data is saved on this browser and device. Browser cleanup, clearing site data, uninstalling the browser, or losing this device can remove it.')
 const networkQuality = computed(() => {
+  if (flightMode.value) return 'offline'
   if (!online.value) return 'offline'
   const speed = networkTest.value?.status === 'success'
     ? networkTest.value.downloadMbps
@@ -342,6 +363,7 @@ const networkQualityLabel = computed(() => ({
   unknown: 'Connection quality unavailable',
 }[networkQuality.value]))
 const connectionLabel = computed(() => {
+  if (flightMode.value) return 'Flight mode'
   if (!online.value) return 'Offline'
   if (networkQuality.value !== 'unknown') return networkQualityLabel.value
   return 'Connected'
@@ -471,11 +493,26 @@ function navigateBack() {
   router.replace({ name: 'compose' })
 }
 
+function handleRockerNavigation(event) {
+  if (!rockerMode.value || (event.button !== 3 && event.button !== 4)) return
+  event.preventDefault()
+  event.stopPropagation()
+  if (event.button === 3) navigateBack()
+  else router.forward()
+}
+
+watch(flightMode, (enabled) => {
+  if (!enabled) return
+  networkAbortController?.abort()
+  networkTest.value = null
+})
+
 function toggleTheme() {
   theme.value = theme.value === 'light' ? 'dark' : 'light'
 }
 
 async function testConnection() {
+  if (flightMode.value) return
   if (networkTest.value?.status === 'running') return
   networkAbortController?.abort()
   networkAbortController = new AbortController()
@@ -581,6 +618,15 @@ onUnmounted(() => {
       <ButterflyFlight class="startup-butterfly flight-two" />
       <ButterflyFlight class="startup-butterfly flight-three" />
       <ButterflyFlight class="startup-butterfly flight-four" />
+      <ButterflyFlight class="startup-butterfly flight-five" />
+      <ButterflyFlight class="startup-butterfly flight-six" />
+      <div class="startup-starfield">
+        <span
+          v-for="star in startupStars"
+          :key="star"
+          :style="startupStarStyle(star)"
+        />
+      </div>
       <div class="startup-floating-symbols">
         <span
           v-for="(symbol, index) in startupSymbols.slice(0, 16)"
@@ -726,21 +772,36 @@ onUnmounted(() => {
             ><span aria-hidden="true">{{ securityCodeEmoji }}</span> {{ securityCodeLabel }}</strong>
           </Transition>
         </label>
-        <input
-          id="writing-space-pin"
-          v-model="unlockPin"
-          type="password"
-          inputmode="numeric"
-          autocomplete="off"
-          pattern="[0-9]{4}"
-          maxlength="4"
-          required
-          :aria-label="`Four-digit ${securityCodeLabel}`"
-          :placeholder="`Enter ${securityCodeLabel}`"
-          aria-describedby="writing-space-pin-error"
-          :disabled="isUnlocking"
-          @input="unlockError = ''"
-        >
+        <div class="session-pin-input-wrap">
+          <input
+            id="writing-space-pin"
+            ref="pinInput"
+            :value="unlockPin"
+            type="password"
+            inputmode="numeric"
+            pattern="[0-9]{7}"
+            maxlength="7"
+            autocomplete="one-time-code"
+            required
+            :aria-label="`Seven-digit ${securityCodeLabel}`"
+            :placeholder="`Enter ${securityCodeLabel}`"
+            aria-describedby="writing-space-pin-error"
+            :disabled="isUnlocking"
+            @input="updateUnlockPin"
+          >
+          <div
+            class="session-pin-digit-boxes"
+            aria-hidden="true"
+            @click="pinInput?.focus()"
+          >
+            <span
+              v-for="index in 7"
+              :key="index"
+              class="session-pin-digit-box"
+              :class="{ 'is-filled': unlockPin[index - 1] }"
+            >{{ unlockPin[index - 1] || '' }}</span>
+          </div>
+        </div>
         <p
           id="writing-space-pin-error"
           class="session-pin-error"
@@ -762,6 +823,14 @@ onUnmounted(() => {
       >
         Writing stays in this browser.
       </small>
+      <div
+        v-if="isUnlocking"
+        class="unlock-success-signal"
+        role="status"
+      >
+        <span class="traffic-light-dot is-green" aria-hidden="true" />
+        PIN accepted · Workspace unlocked
+      </div>
     </section>
   </main>
   <div
@@ -771,6 +840,9 @@ onUnmounted(() => {
     :data-nav-layout-size="navLayoutSize"
     :data-nav-icon-shape="navIconShape"
     :data-nav-label-mode="navLabelMode"
+    :data-focus-preset="focusPreset"
+    :data-flight-mode="flightMode ? 'on' : 'off'"
+    @auxclick.capture="handleRockerNavigation"
   >
     <header class="app-header">
       <v-btn
@@ -853,6 +925,8 @@ onUnmounted(() => {
         :loading-label="t('Searching Google...')"
         :success-label="t('Opened Google AI Mode with your query.')"
         :submit-label="t('Search AI')"
+        :flight-mode="flightMode"
+        :flight-mode-label="t('Flight mode is on. External search is paused.')"
       />
       <div class="header-tools">
         <select
@@ -942,10 +1016,22 @@ onUnmounted(() => {
         <span>{{ t('God book always bad') }}</span>
       </span>
       <v-btn
+        class="flight-mode-toggle"
+        :class="{ 'is-active': flightMode }"
+        type="button"
+        :aria-pressed="flightMode"
+        :aria-label="t(flightMode ? 'Turn off app flight mode' : 'Turn on app flight mode')"
+        :title="t('Flight mode affects network features in this app only; it cannot switch device airplane mode.')"
+        @click="flightMode = !flightMode"
+      >
+        <Plane :size="15" aria-hidden="true" />
+        {{ flightMode ? t('Flight mode on') : t('Flight mode off') }}
+      </v-btn>
+      <v-btn
         v-if="online"
         class="status-test-button"
         type="button"
-        :disabled="networkTest?.status === 'running'"
+        :disabled="flightMode || networkTest?.status === 'running'"
         @click="testConnection"
       >
         {{ networkTest?.status === 'running' ? 'Testing…' : t('Run speed test') }}
@@ -1173,6 +1259,8 @@ onUnmounted(() => {
           :loading-label="t('Searching Google...')"
           :success-label="t('Opened Google AI Mode with your query.')"
           :submit-label="t('Search AI')"
+          :flight-mode="flightMode"
+          :flight-mode-label="t('Flight mode is on. External search is paused.')"
         />
         <div
           v-if="route.name !== 'compose' && route.name !== 'privacy-policy'"

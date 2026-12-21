@@ -11,6 +11,7 @@ export const APP_LANGUAGES = [
   { code: 'te', label: 'తెలుగు', locale: 'te-IN', translationCode: 'te' },
   { code: 'ml', label: 'മലയാളം', locale: 'ml-IN', translationCode: 'ml' },
   { code: 'uk', label: 'Українська', locale: 'uk-UA', translationCode: 'uk' },
+  { code: 'ar', label: 'العربية', locale: 'ar', translationCode: 'ar' },
 ]
 
 export function getAppLanguage(code) {
