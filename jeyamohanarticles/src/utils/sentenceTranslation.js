@@ -1,25 +1,35 @@
-function splitSentences(text) {
-  const normalizedText = text.trim()
-  if (!normalizedText) return []
+// Creating a Segmenter is costly, so build one per locale and reuse it.
+const segmenters = new Map()
 
-  if (typeof Intl.Segmenter === 'function') {
-    return [...new Intl.Segmenter(undefined, { granularity: 'sentence' }).segment(normalizedText)]
-      .map(({ segment }) => segment.trim())
-      .filter(Boolean)
+// Fallback: split after . ! ? ؟ । when followed by space, or right after 。！？
+const SENTENCE_BOUNDARY = /(?<=[.!?؟।]["'”’)\]]*)\s+|(?<=[。！？][」』”’)\]]*)(?![」』”’)\]。！？])/u
+
+function getSegmenter(locale) {
+  if (!segmenters.has(locale)) {
+    segmenters.set(locale, new Intl.Segmenter(locale, { granularity: 'sentence' }))
   }
-
-  return normalizedText.match(/[^.!?。！？]+[.!?。！？]*/gu)?.map((sentence) => sentence.trim()).filter(Boolean) || []
+  return segmenters.get(locale)
 }
 
-export function pairTranslationSentences(originalText, translatedText) {
+function splitSentences(text, locale) {
+  const normalized = text.trim()
+  if (!normalized) return []
+
+  const parts = typeof Intl.Segmenter === 'function'
+    ? Array.from(getSegmenter(locale).segment(normalized), ({ segment }) => segment)
+    : normalized.split(SENTENCE_BOUNDARY)
+
+  return parts.map((part) => part.trim()).filter(Boolean)
+}
+
+export function pairTranslationSentences(originalText, translatedText, { sourceLocale, targetLocale } = {}) {
   if (typeof originalText !== 'string' || typeof translatedText !== 'string') return null
 
-  const originals = splitSentences(originalText)
-  const meanings = splitSentences(translatedText)
-  if (!originals.length || originals.length !== meanings.length) return null
+  const originals = splitSentences(originalText, sourceLocale)
+  if (!originals.length) return null
 
-  return originals.map((original, index) => ({
-    original,
-    meaning: meanings[index],
-  }))
+  const meanings = splitSentences(translatedText, targetLocale)
+  if (originals.length !== meanings.length) return null
+
+  return originals.map((original, index) => ({ original, meaning: meanings[index] }))
 }

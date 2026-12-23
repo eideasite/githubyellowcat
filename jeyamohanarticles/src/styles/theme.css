@@ -1,93 +1,20 @@
-:root {
-  --ink: #17231c;
-  --muted: #68766d;
-  --line: #c9d4cc;
-  --page-bg: #f4f7f4;
-  --surface: #ffffff;
-  --surface-muted: #f6f9f6;
-  --surface-selected: #e8f3eb;
-  --brand: var(--app-accent-color-light, #18734c);
-  --brand-strong: color-mix(in srgb, var(--brand) 80%, #000000);
-  --brand-soft: color-mix(in srgb, var(--brand) 10%, #ffffff);
-  --brand-contrast: #ffffff;
-  --focus-ring: color-mix(in srgb, var(--brand) 24%, transparent);
-  --ui-radius-control: 12px;
-  --ui-radius-card: 18px;
-  --ui-radius-panel: 20px;
-  --text-subtle: #666666;
-  --editor-text: #292929;
-  --app-font-scale: 1;
-  --app-display-scale: 1;
-  --app-font-family: 'Inter', system-ui, sans-serif;
-  --app-serif-font-family: 'Times New Roman', serif;
-  --app-sans-font-family: system-ui, sans-serif;
-  --app-fixed-font-family: Consolas, 'Courier New', monospace;
-  --app-min-font-size: 0px;
-  font-family: var(--app-font-family);
-  color: var(--ink);
-  background: var(--page-bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
+export const APP_THEME_OPTIONS = [
+  { title: 'Light', value: 'light' },
+  { title: 'Dark Green', value: 'dark' },
+  { title: 'Classic Dark Blue', value: 'dark-blue' },
+  { title: 'Classic Dark Purple', value: 'dark-purple' },
+  { title: 'Solarized Dark', value: 'solarized-dark' },
+  { title: 'Solarized Light', value: 'solarized-light' },
+  { title: 'Dracula', value: 'dracula' },
+  { title: 'Nord', value: 'nord' },
+  { title: 'Monokai', value: 'monokai' },
+  { title: 'One Dark', value: 'one-dark' },
+  { title: 'Tokyo Night', value: 'tokyo-night' },
+  { title: 'Gruvbox Dark', value: 'gruvbox-dark' },
+  { title: 'Catppuccin Mocha', value: 'catppuccin-mocha' },
+]
 
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --ink: #e8f0eb;
-  --muted: #a5b4aa;
-  --line: #506258;
-  --line-hover: #7bd6a0;
-  --page-bg: #101a14;
-  --surface: #17231b;
-  --surface-muted: #1e2d23;
-  --surface-selected: rgba(92, 186, 125, .16);
-  --brand: var(--app-accent-color-dark, #72d49a);
-  --brand-strong: color-mix(in srgb, var(--brand) 80%, #ffffff);
-  --brand-soft: color-mix(in srgb, var(--brand) 18%, #101a14);
-  --brand-contrast: #102117;
-  --focus-ring: color-mix(in srgb, var(--brand) 30%, transparent);
-  --text-subtle: #b4c2b9;
-  --editor-text: #e5eee8;
-}
-
-:root[data-theme='dark-blue'],
-:root[data-theme='dark-purple'] {
-  color-scheme: dark;
-  --ink: #e9eefb;
-  --muted: #aeb9d0;
-  --line: #3d4b68;
-  --line-hover: #91b2ff;
-  --surface-selected: rgba(115, 154, 255, .16);
-  --brand-contrast: #0b1020;
-  --text-subtle: #bcc8df;
-  --editor-text: #e7edff;
-}
-
-:root[data-theme='dark-blue'] {
-  --page-bg: #0b1020;
-  --surface: #141d33;
-  --surface-muted: #1b2741;
-  --brand: #86aaff;
-  --brand-strong: #a9c2ff;
-  --brand-soft: rgba(92, 137, 239, .17);
-  --focus-ring: rgba(134, 170, 255, .36);
-}
-
-:root[data-theme='dark-purple'] {
-  --ink: #f0eaff;
-  --muted: #c0b4d7;
-  --line: #514568;
-  --line-hover: #cfb7ff;
-  --page-bg: #110d1f;
-  --surface: #1c1730;
-  --surface-muted: #28203f;
-  --surface-selected: rgba(177, 137, 255, .17);
-  --brand: #c2a4ff;
-  --brand-strong: #ddcaff;
-  --brand-soft: rgba(177, 137, 255, .17);
-  --brand-contrast: #21163c;
-  --focus-ring: rgba(194, 164, 255, .36);
-  --text-subtle: #d1c5e7;
-  --editor-text: #f0eaff;
+// All colors live in themes.css, so switching only needs the data attribute.
+export function applyTheme(value, root = document.documentElement) {
+  root.dataset.theme = value
 }

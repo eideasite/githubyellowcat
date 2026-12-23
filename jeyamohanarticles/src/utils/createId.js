@@ -1,10 +1,19 @@
-let fallbackIdCounter = 0
+let fallbackCounter = 0
+
+function createFallbackId() {
+  fallbackCounter += 1
+  return [
+    Date.now().toString(36),
+    fallbackCounter.toString(36),
+    Math.random().toString(36).slice(2, 10),
+  ].join('-')
+}
 
 export function createId(prefix) {
-  const idPrefix = typeof prefix === 'string' && prefix.trim() ? `${prefix.trim()}-` : ''
-  if (typeof globalThis.crypto?.randomUUID === 'function') return `${idPrefix}${globalThis.crypto.randomUUID()}`
+  const label = typeof prefix === 'string' ? prefix.trim() : ''
+  const id = typeof globalThis.crypto?.randomUUID === 'function'
+    ? globalThis.crypto.randomUUID()
+    : createFallbackId()
 
-  fallbackIdCounter += 1
-  const randomPart = Math.random().toString(36).slice(2, 10)
-  return `${idPrefix}${Date.now().toString(36)}-${fallbackIdCounter.toString(36)}-${randomPart}`
+  return label ? `${label}-${id}` : id
 }
